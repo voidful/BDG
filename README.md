@@ -2,6 +2,43 @@
 Code for "A BERT-based Distractor Generation Scheme with Multi-tasking and Negative Answer Training Strategies."  
 [Paper](https://www.aclweb.org/anthology/2020.findings-emnlp.393/)
 
+## Try one question offline
+
+From the repository root, use Python 3.8+ without installing the training stack.
+
+```bash
+cd data_preprocessing
+python convert_data.py --plain --input example.jsonl
+python convert_data_bart.py --plain --input example.jsonl
+python dataset_stat.py
+```
+
+Edit [example.jsonl](data_preprocessing/example.jsonl) to try your own multiple-choice question.
+Each UTF-8 line has an article, a question, a list of choices and the correct letter (A is first).
+
+```json
+{"article":"Lin planted basil on the balcony.","question":"What did Lin plant?","options":["mint","basil","thyme","sage"],"answer":"B"}
+```
+
+Open `processed_data/example_cqa_dsep_a.csv`. It has three headerless rows, one per
+incorrect choice. The first has the source, training target and correct answer.
+
+```csv
+Lin planted basil on the balcony. [SEP] What did Lin plant? [SEP] basil,mint,basil
+```
+
+| File ending | Second column | Third column |
+| --- | --- | --- |
+| `_dsep_a.csv` | One distractor per row | Correct answer |
+| `_dsep.csv` | One distractor per row | Omitted |
+| `_dall_a.csv` | All distinct distractors in order | Correct answer |
+| `_dall.csv` | All distinct distractors in order | Omitted |
+
+BART adds `_bart` before `.csv` and uses `</s>` between source fields and `///` between targets.
+BERT uses `[SEP]` for both. Use a CSV reader for quotes, line breaks and commas.
+These files contain the alternatives you supplied. The number of distinct alternatives a
+trained model will generate depends on the model and decoding settings.
+
 ## V2
 Updated result using BART. BART model is uploaded in HuggingFace model hub.
 | model         | BLEU1 | BLEU2 | BLEU3 | BLEU4 | ROUGEL |
@@ -63,15 +100,31 @@ If you make use of the code in this repository, please cite the following papers
 pip install -r requirement.txt
 ```
 
-## Data Preprocessing   
-Inside `data_preprocessing` folder.  
-Download dataset [here](https://github.com/Yifan-Gao/Distractor-Generation-RACE), put it into `distractor` folder.    
-run `convert_data.py` to do preprocessing.  
-run `dataset_stat.py` for dataset statistics.  
+## Data preprocessing for training
+
+From `data_preprocessing`, unpack [the RACE distractor files](https://github.com/Yifan-Gao/Distractor-Generation-RACE)
+under `distractor/`. Each JSON line can also represent a single distractor. Fields
+`article`, `question`, `answer_text` and `distractor` accept strings or token lists.
+Rows sharing the same article, question and answer are grouped within each file.
+
+```bash
+python convert_data.py
+python convert_data_bart.py
+python dataset_stat.py processed_data/race_train_updated_cqa_dsep_a_bart.csv
+```
+
+These commands use Transformers to load the BERT or BART tokenizer. Supply
+`--tokenizer PATH` for a local tokenizer. The default combined text budget is
+512 tokens for BERT and 1,024 for BART, before any extra tokens added by training.
+Only the article is shortened. `--plain` skips this check entirely. Use
+`--input FILE_OR_DIRECTORY` to select files and `--outdir DIRECTORY` to choose
+where to write them. Running again replaces matching CSVs. The statistics script
+counts word runs and punctuation, independent of the training tokenizer.
+For a historical example see the [analysis directory](distractor%20analysis/).
 
 ## Train Distractor Generator
 ### BART
-using tfkit==0.7.0 and transformers==4.4.2  
+Run from `data_preprocessing/processed_data` using tfkit==0.7.0 and transformers==4.4.2.
 ```bash
 tfkit-train --savedir ./race_cqa_gen_d_bart/ --train ./race_train_updated_cqa_dsep_a_bart.csv --test ./race_test_updated_cqa_dsep_a_bart.csv --model seq2seq  --config facebook/bart-base --batch 9 --epoch 10 --grad_accum 2 --no_eval;
 tfkit-train --savedir ./race_cqa_gen_d_bart_pm/ --train ./race_train_updated_cqa_dsep_a_bart.csv --test ./race_test_updated_cqa_dsep_a_bart.csv --model seq2seq  --config facebook/bart-base --batch 9 --epoch 10 --grad_accum 2 --no_eval --likelihood pos;
