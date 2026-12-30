@@ -2,6 +2,8 @@
 Code for "A BERT-based Distractor Generation Scheme with Multi-tasking and Negative Answer Training Strategies."  
 [Paper](https://www.aclweb.org/anthology/2020.findings-emnlp.393/)
 
+[Dependencies](requirement.txt) · [Preprocessing](data_preprocessing) · [Selection notebook](BDG_selection.ipynb)
+
 ## Try one question offline
 
 From the repository root, use Python 3.8+ without installing the training stack.
